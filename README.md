@@ -17,7 +17,13 @@ Sovellus on yksi HTML-tiedosto (`index.html`), joka toimii puhelimen selaimessa.
 | Etelä-Pohjanmaan ELY-keskus | Hirvijärven rakenne, tulo- ja lähtöreitit, happitilanne | Teksteissä ja painotuksissa |
 | OpenStreetMap, Esri, MML | Taustakartat | Karttatiilet |
 
-Jos haku epäonnistuu, sovellus käyttää 20.12.2026 tallennettuja arvoja ja näyttää siitä merkin.
+Jos haku epäonnistuu, sovellus käyttää viimeksi tähän puhelimeen haettuja arvoja ja näyttää hakuajan. Jos niitä ei ole, käytetään sovellukseen upotettua 20.12.2026 tallennetta.
+
+## Ilman kenttää (v3.1, 23.12.2026)
+
+Avaa sovellus kerran kentän alueella, niin se aukeaa myös jäällä ilman kenttää (`sw.js`). Sivu, Leaflet-karttakirjasto (`leaflet/`, versio 1.9.4, BSD-2) ja kuvakkeet tallentuvat puhelimeen, samoin viimeksi haettu sää ja vedenkorkeus järvittäin. Hae siis kummankin järven tiedot ennen lähtöä. Taustakarttaa ei tallenneta: ilman kenttää näkyvät omat syvyys- ja pisteruudut.
+
+`sw.js` poistaa vain omat `matikkaraketti-`-alkuiset välimuistinsa, koska välimuisti on yhteinen kaikille lohirosvo.github.io-sovelluksille.
 
 ## Rajoitukset
 
