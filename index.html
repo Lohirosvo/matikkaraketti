@@ -80,6 +80,9 @@ li{margin:3px 0}
 .foot{font-size:11.5px;color:var(--mute);margin:20px 0}
 .gpsbox{font-size:13px;margin-top:6px}
 .lksel{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:1px 4px;font:inherit;font-size:12.5px;font-weight:600;margin-left:2px}
+.omat td{padding:4px}.omat button{padding:2px 8px;font-size:12px}
+.gpxl{background:none;border:0;box-shadow:none;color:#fff;font-weight:700;font-size:11px;text-shadow:0 0 3px #000,0 0 5px #000;padding:0 0 0 2px}
+.gpxl:before{display:none}
 .leaflet-image-layer.pix{image-rendering:pixelated;image-rendering:crisp-edges}
 </style>
 </head>
@@ -241,10 +244,16 @@ li{margin:3px 0}
     <input class="i" id="iKey" type="text" autocomplete="off" placeholder="avain">
     <div class="src">Ilman avainta pohjana OSM ja Esri-ilmakuva.</div>
   </div>
+  <div class="card"><h2>Omat pisteet (GPX)</h2>
+    <div class="row"><label class="btn sm">Tuo GPX<input type="file" id="iGpx" hidden></label><button class="btn sm" id="bOmatDel">Poista kaikki</button></div>
+    <div class="src" id="omatInfo" style="margin-top:6px"></div>
+    <div id="omatList" class="omat"></div>
+    <div class="src" style="margin-top:6px">Reittipisteet (Lowrance, Garmin ym. .gpx) näkyvät kartalla. Ne ovat vain tässä puhelimessa, eivät GitHubissa. Varo- ja vaarasymbolit (esim. Danger) tai nimi, jossa on "varo" tai "vaara", näkyvät punaisina ja varoittavat GPS:llä alle 60 m:n päässä.</div>
+  </div>
   <div class="card"><h2>Tietolähteet</h2><div id="srcList" class="src"></div></div>
   <div class="row"><button class="btn" id="bSave">Tallenna ja laske uudelleen</button><button class="btn" id="bReset">Palauta oletukset</button></div>
 </section>
-<div class="foot">Matikkaraketti v3.1 · 23.12.2026 · Kyrkösjärvi ja Hirvijärvi · Syvyys/kovuus: C-MAP Genesis Social Map (kuvasta luettu). Heikot jäät: Järvihärveli, hazor.iki.fi/ice/danger (Sentinel-2, Landsat; CC BY 4.0). Saarten nimet: Kyrönjoen Koskihäjyt. Sää: Ilmatieteen laitos avoin data (CC BY 4.0), varalla Open-Meteo. Vesi: SYKE Hydrologiarajapinta. Kartta: © OpenStreetMap, Esri, MML. Malli on arvio – jään tarkistat aina itse.</div>
+<div class="foot">Matikkaraketti v3.2 · 30.12.2026 · Kyrkösjärvi ja Hirvijärvi · Syvyys/kovuus: C-MAP Genesis Social Map (kuvasta luettu). Heikot jäät: Järvihärveli, hazor.iki.fi/ice/danger (Sentinel-2, Landsat; CC BY 4.0). Saarten nimet: Kyrönjoen Koskihäjyt. Sää: Ilmatieteen laitos avoin data (CC BY 4.0), varalla Open-Meteo. Vesi: SYKE Hydrologiarajapinta. Kartta: © OpenStreetMap, Esri, MML. Malli on arvio – jään tarkistat aina itse.</div>
 </main>
 
 <script src="leaflet/leaflet.js"></script>
@@ -659,6 +668,75 @@ function renderSettings(){const lk=LK[CUR];document.getElementById('iArea').inne
   if(lk.inEst)src.push(['Tulovirtaama','laskettu vesitaseesta (ei mittausasemaa)']);
   document.getElementById('srcList').innerHTML=src.map(s=>`<div>${s[0]}: ${s[1]||'–'}</div>`).join('')+`<div>Sovellukseen upotettu varatallenne ${new Date(DATA.snap.t).toLocaleString('fi-FI',{timeZone:TZ})}.</div>`;}
 
+/* ---------- omat pisteet (GPX), v3.2 30.12.2026 (Hannu: "Lisätään gpx tuonnit"; "tuon itse sitten mitä tuon") ----------
+   Vain tässä puhelimessa (localStorage mr_omat), ei GitHubissa eikä valmiina sovelluksessa. */
+/** GPX-tiedoston reittipisteet (wpt ja rtept) -> [{ lat, lon, nimi, kuvaus, sym, aika }]. Ilman DOMParseria, jotta sama
+ *  koodi toimii myös testeissä (Node). Jäljet (trkpt) ohitetaan: ne ovat jälkiä, eivät pisteitä. Laitteiden omat
+ *  lisäkentät (extensions) ohitetaan. Heittää virheen, jos teksti ei ole GPX:ää. */
+function gpxPisteet(teksti) {
+  const s = String(teksti == null ? '' : teksti).replace(/^\uFEFF/, '');
+  if (!/<(?:[\w-]+:)?gpx[\s>]/i.test(s)) throw new Error('tiedosto ei ole GPX');
+  const dek = t => t.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+    const l = e.toLowerCase();
+    if (l[0] !== '#') return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[l];
+    const n = l[1] === 'x' ? parseInt(l.slice(2), 16) : parseInt(l.slice(1), 10);
+    return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
+  });
+  const kentta = (sisus, nimi) => {
+    const m = new RegExp('<(?:[\\w-]+:)?' + nimi + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?' + nimi + '\\s*>', 'i').exec(sisus);
+    if (!m) return '';
+    const c = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(m[1]);
+    return (c ? c[1] : dek(m[1].replace(/<[^>]*>/g, ''))).replace(/\s+/g, ' ').trim();
+  };
+  const attr = (a, n) => {
+    const m = new RegExp('(?:^|\\s)' + n + '\\s*=\\s*["\']\\s*([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?\\d+)?)\\s*["\']').exec(a);
+    return m ? parseFloat(m[1]) : NaN;
+  };
+  const out = [], re = /<(?:[\w-]+:)?(wpt|rtept)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w-]+:)?\1\s*>)/gi;
+  let m;
+  while ((m = re.exec(s))) {
+    const lat = attr(m[2], 'lat'), lon = attr(m[2], 'lon');
+    if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) continue;
+    const sisus = (m[3] || '').replace(/<(?:[\w-]+:)?extensions\b[\s\S]*?<\/(?:[\w-]+:)?extensions\s*>/gi, '');
+    const aika = Date.parse(kentta(sisus, 'time'));
+    out.push({ lat, lon, nimi: kentta(sisus, 'name').slice(0, 60), kuvaus: (kentta(sisus, 'desc') || kentta(sisus, 'cmt')).slice(0, 1500),
+      sym: kentta(sisus, 'sym').slice(0, 40), aika: isFinite(aika) ? aika : null });
+  }
+  return out;
+}
+/** Sama piste = sama paikka 5 desimaalilla (~1 m) ja sama nimi. */
+function gpxAvain(lat, lon, nimi) { return (+lat).toFixed(5) + ',' + (+lon).toFixed(5) + '|' + String(nimi || '').trim().toLowerCase(); }
+/** Varopiste: symboli tai nimi kertoo vaarasta (Garmin/Lowrance Danger, Skull and Crossbones, Hazard, Wreck…, suomeksi vaara/varo/hylky). */
+function gpxVaara(sym, nimi) { return /danger|skull|hazard|warning|caution|wreck|obstruction|vaara|varo|hylky/i.test((sym || '') + ' ' + (nimi || '')); }
+/** Tiedoston teksti XML-otsakkeen merkistöllä (Lowrance ja vanhat laitteet voivat kirjoittaa windows-1252:ta). */
+async function gpxLueTiedosto(f) {
+  const b = await f.arrayBuffer();
+  const alku = new TextDecoder('latin1').decode(new Uint8Array(b, 0, Math.min(300, b.byteLength)));
+  const m = /encoding\s*=\s*["']([\w.:-]+)["']/i.exec(alku);
+  let d; try { d = new TextDecoder(m ? m[1] : 'utf-8'); } catch (e) { d = new TextDecoder('utf-8'); }
+  return d.decode(b);
+}
+const escH=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let OMAT=(()=>{try{const o=JSON.parse(localStorage.getItem('mr_omat')||'null');return o&&o.v===1&&Array.isArray(o.p)?o.p:[];}catch(e){return[];}})();
+function saveOmat(){try{localStorage.setItem('mr_omat',JSON.stringify({v:1,p:OMAT}));return true;}catch(e){return false;}}
+async function tuoGpx(f){let L;try{L=gpxPisteet(await gpxLueTiedosto(f));}catch(e){toast('Ei GPX-tiedosto');document.getElementById('omatInfo').textContent=f.name+': '+e.message;return;}
+  const on=new Set(OMAT.map(p=>gpxAvain(p.lat,p.lon,p.nimi)));let n=0,id=Date.now();
+  for(const g of L){const nimi=(g.nimi||'GPX-piste').slice(0,60),k=gpxAvain(g.lat,g.lon,nimi);if(on.has(k))continue;on.add(k);
+    OMAT.push({id:id++,lat:+g.lat.toFixed(6),lon:+g.lon.toFixed(6),nimi,kuvaus:g.kuvaus||'',sym:g.sym||'',vaara:gpxVaara(g.sym,g.nimi)});n++;}
+  const ok=saveOmat();renderOmat();drawOmat();if(map)drawCells();
+  document.getElementById('omatInfo').textContent=`${f.name}: tuotu ${n} pistettä`+(L.length>n?`, ${L.length-n} oli jo`:'')+(L.length?'':' (ei reittipisteitä; jäljet eivät tule pisteiksi)')+(ok?'.':'. Tallennus puhelimeen epäonnistui!');}
+function renderOmat(){const el=document.getElementById('omatList');if(!el)return;document.getElementById('bOmatDel').style.display=OMAT.length?'':'none';
+  if(!document.getElementById('omatInfo').textContent)document.getElementById('omatInfo').textContent=OMAT.length?OMAT.length+' pistettä tallessa.':'Ei omia pisteitä.';
+  el.innerHTML=OMAT.length?'<table>'+OMAT.map(p=>`<tr><td>${p.vaara?'⚠️ ':''}<b>${escH(p.nimi)}</b><div class="src">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${p.kuvaus?' · '+escH(p.kuvaus.slice(0,80)):''}</div></td><td style="text-align:right"><button class="btn" data-omadel="${p.id}">Poista</button></td></tr>`).join('')+'</table>':'';
+  el.querySelectorAll('[data-omadel]').forEach(b=>b.addEventListener('click',()=>{OMAT=OMAT.filter(p=>String(p.id)!==b.dataset.omadel);saveOmat();document.getElementById('omatInfo').textContent=OMAT.length+' pistettä tallessa.';renderOmat();drawOmat();if(map)drawCells();}));}
+let omaLayer=null;
+function drawOmat(){if(!map)return;if(omaLayer)map.removeLayer(omaLayer);omaLayer=null;if(!OMAT.length)return;omaLayer=L.layerGroup();const lbl=map.getZoom()>=15;
+  OMAT.forEach(p=>{const m=L.circleMarker([p.lat,p.lon],{radius:p.vaara?8:6,color:'#000',weight:1.5,fillColor:p.vaara?'#ff3b3b':'#e8f6ff',fillOpacity:.95})
+    .bindPopup(`<b>${p.vaara?'⚠️ ':''}${escH(p.nimi)}</b>${p.kuvaus?'<br>'+escH(p.kuvaus):''}<br><span style="font-family:monospace">${dmsLL(p.lat,p.lon)}</span><br><span style="color:#777">Oma GPX-piste</span>`);
+    if(lbl)m.bindTooltip(escH(p.nimi),{permanent:true,direction:'right',offset:[6,0],className:'gpxl'});m.addTo(omaLayer);});
+  omaLayer.addTo(map);}
+function lahinVaara(ll){let b=null;for(const p of OMAT){if(!p.vaara)continue;const d=distM(ll,[p.lat,p.lon]);if(!b||d<b.d)b={p,d};}return b;}
+
 /* ---------- kartta ---------- */
 let lblLayer=null,map=null,ov=null,riskLayer=null,topLayer=null,mode='score',gpsM=null,gpsC=null;
 const CS=[[0,[40,60,100]],[0.35,[40,110,150]],[0.6,[90,180,120]],[0.8,[255,207,77]],[1,[255,107,80]]];
@@ -676,6 +754,7 @@ function renderMap(){if(!window.L){document.getElementById('map').innerHTML='<di
     if(S.mmlKey){bases['MML maastokartta']=L.tileLayer('https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/maastokartta/default/WGS84_Pseudo-Mercator/{z}/{y}/{x}.png?api-key='+encodeURIComponent(S.mmlKey),{maxZoom:19,attribution:'© MML'});bases['MML ortokuva']=L.tileLayer('https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/ortokuva/default/WGS84_Pseudo-Mercator/{z}/{y}/{x}.jpg?api-key='+encodeURIComponent(S.mmlKey),{maxZoom:19,attribution:'© MML'});}
     esri.addTo(map);L.control.layers(bases,null,{position:'topright'}).addTo(map);
     const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.id='legend';return d;};lg.addTo(map);
+    map.on('zoomend',()=>{if(OMAT.length)drawOmat();});
     map.on('click',e=>{const c=cellAt(e.latlng.lat,e.latlng.lng);if(c)L.popup().setLatLng([c.lat,c.lon]).setContent(cellPopup(c)).openOn(map);});
     document.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.layer;document.querySelectorAll('[data-layer]').forEach(x=>x.classList.toggle('on',x===b));drawCells();}));
     document.getElementById('hourSl').addEventListener('input',e=>{setSel(ST.dayIdx*24+(+e.target.value));});
@@ -683,6 +762,7 @@ function renderMap(){if(!window.L){document.getElementById('map').innerHTML='<di
   if(riskLayer)map.removeLayer(riskLayer);riskLayer=L.layerGroup();const st={color:'#ff4d4d',weight:1.5,fillColor:'#ff4d4d',fillOpacity:.12,interactive:false};
   FEAT.forEach(f=>{if(f.g==='ln')L.polyline(f.ll,{color:'#ff4d4d',weight:3,dashArray:'8 6',interactive:false}).addTo(riskLayer);else L.circle(f.ll,Object.assign({radius:f.out},st)).addTo(riskLayer);});
   riskLayer.addTo(map);
+  drawOmat();
   drawCells();updateMapHour();
   if(!ST.mapFitted&&document.getElementById('s-map').classList.contains('on')){map.invalidateSize();map.fitBounds(areaBounds(),{padding:[10,10]});ST.mapFitted=true;}}
 function drawCells(){if(!map)return;const r=selR();const sc=r.z.sc;const x=r.z.x;let mx=0;C.forEach(c=>{if(sc[c.i]>mx)mx=sc[c.i];});
@@ -699,13 +779,13 @@ function drawCells(){if(!map)return;const r=selR();const sc=r.z.sc;const x=r.z.x
   if(!ov){ov=L.imageOverlay(url,b,{interactive:false,className:'pix'}).addTo(map);}else ov.setUrl(url);
   if(lblLayer)map.removeLayer(lblLayer);lblLayer=L.layerGroup();const showZ=r.z.zs.slice(0,3).map(o=>o.z);LK[CUR].lbl.forEach(k=>{const zi=Z.findIndex(z=>z.k===k);if(zi>=0)showZ.push(zi);});showZ.forEach(zi=>{const z=Z[zi];if(z.lat)L.marker([z.lat,z.lon],{icon:L.divIcon({className:'zl',html:z.n,iconSize:null}),interactive:false}).addTo(lblLayer);});lblLayer.addTo(map);
   if(topLayer)map.removeLayer(topLayer);topLayer=L.layerGroup();(ST.top||[]).forEach((o,i)=>{L.marker([o.c.lat,o.c.lon],{icon:L.divIcon({className:'',html:`<div style="width:26px;height:26px;border-radius:50%;background:#ffb347;color:#1b1200;font-weight:800;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 0 6px #000">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).bindPopup(`<b>${i+1}. ${Z[o.c.z].n}</b><br><span style="font-family:monospace">${dmsLL(o.c.lat,o.c.lon)}</span>`).addTo(topLayer);});topLayer.addTo(map);
-  const lg=document.getElementById('legend');if(lg){lg.innerHTML=mode==='score'?`<b>Pisteet klo ${hhmm(r.h.t)}</b><br><i style="background:${colScore(1)}"></i>paras <i style="background:${colScore(.6)}"></i>hyvä <i style="background:${colScore(.2)}"></i>heikko <i style="background:#555"></i>ei mennä<br><span style="display:inline-block;width:20px;border-top:3px dashed #ff4d4d;vertical-align:3px;margin-right:4px"></span>oletettu virtausreitti <span style="display:inline-block;width:10px;height:10px;border:1.5px solid #ff4d4d;border-radius:50%;background:rgba(255,77,77,.12);vertical-align:-1px;margin-right:3px"></span>virtapaikan vaikutusalue`:mode==='depth'?`<b>Syvyys nyt</b> (korjaus ${sgn(HYD.off,2)} m)<br><i style="background:${colDepth(.5)}"></i>0,5 <i style="background:${colDepth(2)}"></i>2 <i style="background:${colDepth(4)}"></i>4 m`:mode==='hz'?`<b>Heikko jää</b> (Järvihärveli, CC BY 4.0)<br>`+[1,2,3,4,5,6].map(k=>`<i style="background:rgb(${HZC[k].join(',')})"></i>${HZL[k]}`).join('<br>')+`<br><i style="background:#2e7d55"></i>ei havaittu`:mode==='hard'?`<b>Kovuus (suhteellinen)</b><br><i style="background:${colScore(1)}"></i>kova <i style="background:${colScore(.2)}"></i>pehmeä`:`<b>Jääriski</b><br><i style="background:#ff3b3b"></i>ei mennä <i style="background:#ff9f43"></i>varo <i style="background:#2e7d55"></i>malli ok – mittaa silti<br><span style="display:inline-block;width:20px;border-top:3px dashed #ff4d4d;vertical-align:3px;margin-right:4px"></span>oletettu virtausreitti <span style="display:inline-block;width:10px;height:10px;border:1.5px solid #ff4d4d;border-radius:50%;background:rgba(255,77,77,.12);vertical-align:-1px;margin-right:3px"></span>virtapaikan vaikutusalue`;}}
+  const lg=document.getElementById('legend');if(lg){const OL=OMAT.length?'<br><i style="background:#e8f6ff;border-radius:50%;width:10px;border:1px solid #000"></i>oma piste <i style="background:#ff3b3b;border-radius:50%;width:10px;border:1px solid #000"></i>oma varopiste':'';lg.innerHTML=(mode==='score'?`<b>Pisteet klo ${hhmm(r.h.t)}</b><br><i style="background:${colScore(1)}"></i>paras <i style="background:${colScore(.6)}"></i>hyvä <i style="background:${colScore(.2)}"></i>heikko <i style="background:#555"></i>ei mennä<br><span style="display:inline-block;width:20px;border-top:3px dashed #ff4d4d;vertical-align:3px;margin-right:4px"></span>oletettu virtausreitti <span style="display:inline-block;width:10px;height:10px;border:1.5px solid #ff4d4d;border-radius:50%;background:rgba(255,77,77,.12);vertical-align:-1px;margin-right:3px"></span>virtapaikan vaikutusalue`:mode==='depth'?`<b>Syvyys nyt</b> (korjaus ${sgn(HYD.off,2)} m)<br><i style="background:${colDepth(.5)}"></i>0,5 <i style="background:${colDepth(2)}"></i>2 <i style="background:${colDepth(4)}"></i>4 m`:mode==='hz'?`<b>Heikko jää</b> (Järvihärveli, CC BY 4.0)<br>`+[1,2,3,4,5,6].map(k=>`<i style="background:rgb(${HZC[k].join(',')})"></i>${HZL[k]}`).join('<br>')+`<br><i style="background:#2e7d55"></i>ei havaittu`:mode==='hard'?`<b>Kovuus (suhteellinen)</b><br><i style="background:${colScore(1)}"></i>kova <i style="background:${colScore(.2)}"></i>pehmeä`:`<b>Jääriski</b><br><i style="background:#ff3b3b"></i>ei mennä <i style="background:#ff9f43"></i>varo <i style="background:#2e7d55"></i>malli ok – mittaa silti<br><span style="display:inline-block;width:20px;border-top:3px dashed #ff4d4d;vertical-align:3px;margin-right:4px"></span>oletettu virtausreitti <span style="display:inline-block;width:10px;height:10px;border:1.5px solid #ff4d4d;border-radius:50%;background:rgba(255,77,77,.12);vertical-align:-1px;margin-right:3px"></span>virtapaikan vaikutusalue`)+OL;}}
 function updateMapHour(){const r=selR();const sl=document.getElementById('hourSl');if(sl)sl.value=r.h.i-ST.dayIdx*24;const hl=document.getElementById('hourLbl');if(hl)hl.textContent=dayName(r.h.t)+' klo '+hhmm(r.h.t);const hi=document.getElementById('hourInfo');if(hi)hi.textContent=` · indeksi ${r.idx} · ${r.a.P[0].v} · ${r.h.src||''}`;if(map)drawCells();}
 function startGps(){if(!navigator.geolocation){document.getElementById('gpsInfo').textContent='Paikannus ei käytettävissä.';return;}
   navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];if(map){if(!gpsM){gpsM=L.circleMarker(ll,{radius:7,color:'#fff',weight:2,fillColor:'#5fb3ff',fillOpacity:1}).addTo(map);gpsC=L.circle(ll,{radius:p.coords.accuracy,color:'#5fb3ff',weight:1,fillOpacity:.08}).addTo(map);map.setView(ll,Math.max(map.getZoom(),16));}else{gpsM.setLatLng(ll);gpsC.setLatLng(ll).setRadius(p.coords.accuracy);}}
     const best=cellAt(ll[0],ll[1]);const feats=FEAT.map(f=>[f.n,f.g==='ln'?distLine(ll,f.ll):distM(ll,f.ll)]).sort((a,b)=>a[1]-b[1]);
     let s=`Tarkkuus ±${Math.round(p.coords.accuracy)} m. `;if(best){s+=`<b>${Z[best.z].n}</b>, syvyys nyt ~${fmt(best.d+HYD.off,1)} m. `;}else{const o=Object.keys(LK).find(k=>k!==CUR&&L.latLngBounds(DATA.L[k].lake[0],DATA.L[k].lake[1]).pad(0.05).contains(ll));s+=o?`Olet ${LK[o].n}llä – vaihda järvi ylhäältä. `:'Kartta-alueen ulkopuolella. ';}
-    s+=`Lähin virtapaikka: ${feats[0][0]} ${Math.round(feats[0][1])} m.`;if(best&&RISK[best.i]>=.99)s=`<div class="bad"><b>Olet jääriskialueella!</b> ${s}</div>`;else if(best&&RISK[best.i]>0)s=`<div class="warn"><b>Virtapaikan vaikutusalueella – tuuraa.</b> ${s}</div>`;document.getElementById('gpsInfo').innerHTML=s;},
+    s+=`Lähin virtapaikka: ${feats[0][0]} ${Math.round(feats[0][1])} m.`;const lv=lahinVaara(ll);if(lv&&lv.d>=60&&lv.d<300)s+=` Oma varopiste ${escH(lv.p.nimi)} ${Math.round(lv.d)} m.`;if(best&&RISK[best.i]>=.99)s=`<div class="bad"><b>Olet jääriskialueella!</b> ${s}</div>`;else if(best&&RISK[best.i]>0)s=`<div class="warn"><b>Virtapaikan vaikutusalueella – tuuraa.</b> ${s}</div>`;if(lv&&lv.d<60&&s.indexOf('class="bad"')<0)s=`<div class="bad"><b>Oma varopiste ${escH(lv.p.nimi)} ${Math.round(lv.d)} m!</b> ${s}</div>`;document.getElementById('gpsInfo').innerHTML=s;},
     e=>{document.getElementById('gpsInfo').textContent='Paikannus epäonnistui: '+e.message;},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
 function gpx(){const pts=(ST.top||[]).map((o,i)=>`<wpt lat="${o.c.lat.toFixed(6)}" lon="${o.c.lon.toFixed(6)}"><name>MADE${i+1}</name><desc>${LK[CUR].n}: ${Z[o.c.z].n} ${fmt(o.c.d+HYD.off,1)} m</desc></wpt>`).join('\n');
   const zs=Z.filter(z=>z.lat&&!EXCL.has(z.k)).map(z=>`<wpt lat="${z.lat}" lon="${z.lon}"><name>${z.k}-${z.n.replace(/[^\wÅÄÖåäö ]/g,'').slice(0,14)}</name></wpt>`).join('\n');
@@ -727,9 +807,12 @@ function bind(){
   document.getElementById('bSave').addEventListener('click',()=>{if(!ST.ready)return;LS().mapRef=num(document.getElementById('iRef').value)??LK[CUR].mapRef;LS().sykeAdj=num(document.getElementById('iAdj').value)??0;const aCh=LS().area!==document.getElementById('iArea').value;LS().area=document.getElementById('iArea').value;if(aCh)ST.mapFitted=false;const k=document.getElementById('iKey').value.trim();const kChanged=k!==S.mmlKey;S.mmlKey=k;saveS();if(kChanged&&map){map.remove();map=null;ov=null;riskLayer=null;lblLayer=null;topLayer=null;gpsM=null;gpsC=null;ST.mapFitted=false;}computeAll();renderAll();toast('Tallennettu');});
   document.getElementById('bReset').addEventListener('click',()=>{S.L[CUR]=defL(CUR);saveS();ST.mapFitted=false;computeAll();renderAll();});
   document.getElementById('selLake').addEventListener('change',e=>switchLake(e.target.value));
+  document.getElementById('iGpx').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)tuoGpx(f);});
+  document.getElementById('bOmatDel').addEventListener('click',()=>{if(!OMAT.length||!confirm('Poistetaanko kaikki '+OMAT.length+' omaa pistettä tästä puhelimesta?'))return;OMAT=[];saveOmat();document.getElementById('omatInfo').textContent='Ei omia pisteitä.';renderOmat();drawOmat();if(map)drawCells();});
+  renderOmat();
   if(S.night)document.body.classList.add('night');
 }
-function resetMapLayers(){if(!map)return;[ov,riskLayer,lblLayer,topLayer].forEach(l=>{if(l)map.removeLayer(l);});ov=null;riskLayer=null;lblLayer=null;topLayer=null;}
+function resetMapLayers(){if(!map)return;[ov,riskLayer,lblLayer,topLayer,omaLayer].forEach(l=>{if(l)map.removeLayer(l);});ov=null;riskLayer=null;lblLayer=null;topLayer=null;omaLayer=null;}
 function switchLake(id){if(!LK[id]||id===CUR)return;S.lake=id;saveS();ST.ready=false;initLake(id);resetMapLayers();ST.mapFitted=false;ST.sel=null;ST.selDay=null;ST.top=[];
   document.title='Matikkaraketti – '+LK[id].n;document.getElementById('verdict').innerHTML='<div class="mute">Haetaan '+LK[id].n+'…</div>';document.getElementById('alerts').innerHTML='';document.getElementById('pts').innerHTML='';
   loadAll().catch(e=>{document.getElementById('verdict').innerHTML='<div class="bad">Virhe: '+e.message+'</div>';console.error(e);});}
