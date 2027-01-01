@@ -204,6 +204,9 @@ li{margin:3px 0}
   <div class="card"><h2>Omat jäähavainnot</h2>
     <label class="f">Mitattu teräsjää (cm) – <span class="lkN">järvi</span>, tuuralla/kairalla</label>
     <input class="i" id="iIce" type="number" inputmode="decimal" min="0" max="100" placeholder="esim. 15">
+    <label class="f">Mittauspäivä</label>
+    <input class="i" id="iIceD" type="date">
+    <div class="src" id="iceAge" style="margin-top:4px"></div>
     <label class="f">Lunta tai sohjoa jään päällä (cm)</label>
     <input class="i" id="iSnow" type="number" inputmode="decimal" min="0" max="100" placeholder="esim. 5">
     <div class="src" style="margin-top:6px">Arvot vaikuttavat syvyyteen (vesipatsas jään alla), valon arvioon ja varoituksiin. Tallentuvat tähän selaimeen.</div>
@@ -232,7 +235,7 @@ li{margin:3px 0}
   <div class="card"><h2>Kartta-aineiston vertailutaso – <span class="lkN">järvi</span></h2>
     <label class="f">Kartan (MML maastokartan) vedenpinnan korkeus, m</label>
     <input class="i" id="iRef" type="number" step="0.01" inputmode="decimal">
-    <label class="f">Korjaus SYKE-lukemaan (m) jos korkeusjärjestelmä eri (esim. N60→N2000)</label>
+    <label class="f">Korjaus SYKE-lukemaan (m), jos korkeusjärjestelmä on eri (N43→N2000)</label>
     <input class="i" id="iAdj" type="number" step="0.01" inputmode="decimal">
     <div class="src" id="refInfo" style="margin-top:6px"></div>
   </div>
@@ -253,7 +256,7 @@ li{margin:3px 0}
   <div class="card"><h2>Tietolähteet</h2><div id="srcList" class="src"></div></div>
   <div class="row"><button class="btn" id="bSave">Tallenna ja laske uudelleen</button><button class="btn" id="bReset">Palauta oletukset</button></div>
 </section>
-<div class="foot">Matikkaraketti v3.2 · 30.12.2026 · Kyrkösjärvi ja Hirvijärvi · Syvyys/kovuus: C-MAP Genesis Social Map (kuvasta luettu). Heikot jäät: Järvihärveli, hazor.iki.fi/ice/danger (Sentinel-2, Landsat; CC BY 4.0). Saarten nimet: Kyrönjoen Koskihäjyt. Sää: Ilmatieteen laitos avoin data (CC BY 4.0), varalla Open-Meteo. Vesi: SYKE Hydrologiarajapinta. Kartta: © OpenStreetMap, Esri, MML. Malli on arvio – jään tarkistat aina itse.</div>
+<div class="foot">Matikkaraketti v3.3 · 1.1.2027 · Kyrkösjärvi ja Hirvijärvi · Syvyys/kovuus: C-MAP Genesis Social Map (kuvasta luettu). Heikot jäät: Järvihärveli, hazor.iki.fi/ice/danger (Sentinel-2, Landsat; CC BY 4.0). Saarten nimet: Kyrönjoen Koskihäjyt. Sää: Ilmatieteen laitos avoin data (CC BY 4.0), varalla Open-Meteo. Vesi: SYKE Hydrologiarajapinta. Kartta: © OpenStreetMap, Esri, MML. Malli on arvio – jään tarkistat aina itse.</div>
 </main>
 
 <script src="leaflet/leaflet.js"></script>
@@ -263,14 +266,14 @@ const DATA={"snap":{"t":"2026-12-20T12:41:00Z","fc":{"start":1797771600,"step":3
 const TZ='Europe/Helsinki';
 let LAT0=62.7242, LON0=22.8138;
 const LK={
- kyrkos:{n:'Kyrkösjärvi',full:'Kyrkösjärven tekojärvi',lat0:62.7242,lon0:22.8138,mapRef:81.20,
+ kyrkos:{n:'Kyrkösjärvi',full:'Kyrkösjärven tekojärvi',lat0:62.7242,lon0:22.8138,mapRef:81.60,sykeAdj:0.53,
    lvl:{id:2691,n:'Kyrkösjärven tekojärvi (4200410)'},
    series:[{k:'in',id:3945,n:'Rengon täyttökanava',c:'tulo'},{k:'out',id:2692,n:'lähtövirtaama (voimalaitos)',c:'lähtö'}],
    qDef:{in:25,out:20},
    areas:[['all','Koko järvi'],['south','Pääallas (Kurkun eteläpuoli)'],['north','Kyrkösselkä (pohjoisallas)'],['view','Vain oma kuvakaappaus (eteläpää)']],
    excl:['K','KU','PV','X'],lbl:['K','KU','PV'],oxy:{post:[3.8,0.75]},
    hzLink:'https://hazor.iki.fi/ice/danger#14/62.745/22.81',
-   refTxt:'Oletus 81,20 m = pinta jäätymisen aikaan 8.12.2026 – vaihda MML-maastokartan lukuun, jota käytit kartan teossa.'},
+   refTxt:'Oletus 81,60 m = MML:n maastokartan vedenpinta (N2000). SYKE ilmoittaa lukeman N43-järjestelmässä, ja SYKE:n oma tasokorjaus N2000:een on +0,53 m. Älä vertaa lukuja ilman korjausta: virhe olisi puoli metriä. Jos korjasit luotauksen suoraan SYKE:n lukemalla, aseta korjaukseksi 0.'},
  hirvi:{n:'Hirvijärvi',full:'Hirvijärven tekojärvi',lat0:62.805,lon0:23.095,mapRef:88.70,
    lvl:{id:2312,n:'Hirvijärvi (4400210)'},
    series:[{k:'out',id:1217,n:'Hirvikoski + Nurmonjoki',c:'lähtö'},{k:'varp',id:2708,n:'Varpulan juoksutus',c:'Varpula'}],
@@ -280,7 +283,7 @@ const LK={
    hzLink:'https://hazor.iki.fi/ice/danger#13/62.80/23.09',
    refTxt:'Oletus 88,70 m = C-MAP-kartantekokorkeus Pilkkitutkasta – vaihda, jos teit Hirvijärven kartan eri korkoon.'}
 };
-function defL(id){return{mapRef:LK[id].mapRef,sykeAdj:0,ice:null,snowIce:null,area:'all'};}
+function defL(id){return{mapRef:LK[id].mapRef,sykeAdj:LK[id].sykeAdj||0,ice:null,snowIce:null,iceT:null,area:'all'};}
 let S={lake:'kyrkos',mmlKey:'',night:false,v:3,L:{}};
 try{const s=JSON.parse(localStorage.getItem('mr_settings')||'{}');
   if(s.v===3){Object.assign(S,s);S.L=s.L||{};}
@@ -288,6 +291,8 @@ try{const s=JSON.parse(localStorage.getItem('mr_settings')||'{}');
 }catch(e){}
 if(!LK[S.lake])S.lake='kyrkos';
 for(const id in LK){S.L[id]=Object.assign(defL(id),S.L[id]||{});if(!LK[id].areas.some(a=>a[0]===S.L[id].area))S.L[id].area='all';}
+/* v3.3: tallentunut vanha oletus 81,20 m / 0 -> maastokartan 81,60 m N2000 ja SYKE:n tasokorjaus +0,53 m. Oma, muutettu arvo jää ennalleen. */
+if(!S.taso33){const k=S.L.kyrkos;if(+k.mapRef===81.2&&!(+k.sykeAdj)){k.mapRef=LK.kyrkos.mapRef;k.sykeAdj=LK.kyrkos.sykeAdj;}S.taso33=1;}
 let CUR=S.lake;
 const LS=()=>S.L[CUR];
 function saveS(){try{localStorage.setItem('mr_settings',JSON.stringify(S));}catch(e){}}
@@ -385,7 +390,8 @@ async function loadAll(){
   const talteen=(k,o)=>{if(o&&o.live){uusi[k]=Object.assign({},o,{hae:now});muuttui=true;}};
   talteen('fc',X.fc);talteen('obs',X.obs);talteen('daily',X.daily);talteen('om',X.om);for(const k in X.hy)talteen('hy_'+k,X.hy[k]);
   if(muuttui)kirjoitaMuisti(CUR,uusi);
-  Object.assign(ST,{fc:X.fc,obs:X.obs,daily:X.daily,om:X.om,hy:X.hy,day0});
+  if(ST.day0&&ST.day0!==day0){ST.sel=null;ST.selDay=null;ST.dayIdx=0;document.querySelectorAll('.days .btn').forEach(x=>x.classList.toggle('on',x.dataset.day==='0'));}
+  Object.assign(ST,{fc:X.fc,obs:X.obs,daily:X.daily,om:X.om,hy:X.hy,day0,ladattu:now});
   const ika=ST.fc.live?0:(now-(ST.fc.hae||snapT))/3600000;
   if(ika>12)chip('age','Ennuste '+fmt(ika,0)+' h vanha','fail');
   ST.ready=true;buildHours();computeAll();renderAll();
@@ -422,17 +428,21 @@ function hydro(){const lk=LK[CUR];const adj=+LS().sykeAdj||0;
   const lvl7=L.length>7?L[L.length-8][1]/100+adj:null;
   const lvlMax14=Math.max(...L.slice(-14).map(x=>x[1]))/100+adj;
   const fl={};
-  for(const s of lk.series){const h=ST.hy[s.k];if(!h||!h.s||!h.s.length)continue;const F=h.s,l=F[F.length-1];const w=F.slice(-7).map(x=>x[1]);fl[s.k]={q:l[1],date:l[0],max7:Math.max(...w),live:h.live,n:s.n};}
-  if(lk.inEst&&!fl.in&&ST.hy.out){const byD={};L.forEach(x=>byD[x[0]]=x[1]);const dEnd=last[0];const dSt=new Date(Date.parse(dEnd+'T00:00:00Z')-7*86400000).toISOString().slice(0,10);
-    const win=k=>{const F=(ST.hy[k]&&ST.hy[k].s)||[];const v=F.filter(x=>x[0]>dSt&&x[0]<=dEnd).map(x=>x[1]);return v.length>=4?v.reduce((a,b)=>a+b,0)/v.length:null;};
-    const qo=win('out'),qv=win('varp');
-    if(byD[dSt]!=null&&qo!=null){const dh=(byD[dEnd]-byD[dSt])/100;const stor=lk.inEst.A*dh/(7*86400);
-      fl.in={q:Math.max(0,qo-(qv||0)+stor),date:dEnd,dSt,est:true,live:!!(ST.hy.lvl.live&&ST.hy.out.live),qo7:qo,qv7:qv,dh,stor,max7:null,n:'Kylmäkosken kanava (laskettu)'};}}
+  for(const s of lk.series){const h=ST.hy[s.k];if(!h||!h.s||!h.s.length)continue;const F=h.s,l=F[F.length-1];const raja=Date.parse(l[0])-13*86400000;const w=F.filter(x=>Date.parse(x[0])>=raja).map(x=>x[1]);fl[s.k]={q:l[1],date:l[0],max14:Math.max(...w),live:h.live,n:s.n};}
+  if(lk.inEst&&!fl.in&&ST.hy.out){const byD={};L.forEach(x=>byD[x[0]]=x[1]);const pv=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')-n*86400000).toISOString().slice(0,10);
+    const tase=dEnd=>{const dSt=pv(dEnd,7);const win=k=>{const F=(ST.hy[k]&&ST.hy[k].s)||[];const v=F.filter(x=>x[0]>dSt&&x[0]<=dEnd).map(x=>x[1]);return v.length>=4?v.reduce((a,b)=>a+b,0)/v.length:null;};
+      const qo=win('out'),qv=win('varp');if(byD[dEnd]==null||byD[dSt]==null||qo==null)return null;
+      const dh=(byD[dEnd]-byD[dSt])/100,stor=lk.inEst.A*dh/(7*86400);return{q:Math.max(0,qo-(qv||0)+stor),dSt,qo,qv,dh,stor};};
+    const dEnd=last[0],E=tase(dEnd);
+    if(E){let mx=E.q;for(let i=1;i<14;i++){const e=tase(pv(dEnd,i));if(e&&e.q>mx)mx=e.q;}
+      fl.in={q:E.q,date:dEnd,dSt:E.dSt,est:true,live:!!(ST.hy.lvl.live&&ST.hy.out.live),qo7:E.qo,qv7:E.qv,dh:E.dh,stor:E.stor,max14:mx,n:'Kylmäkosken kanava (laskettu)'};}}
   return{lvlNow,lvlDate:last[0],d7:lvl7!=null?lvlNow-lvl7:null,dMax14:lvlNow-lvlMax14,fl,off:lvlNow-(+LS().mapRef)};
 }
+/* Vedenkorkeus näytöllä: korjauksen kanssa N2000, ja SYKE:n oma lukema suluissa. */
+function lvlTxt(){const a=+LS().sykeAdj||0;return fmt(HYD.lvlNow,2)+' m'+(a?' N2000 (SYKE '+fmt(HYD.lvlNow-a,2)+')':'');}
 function qTxt(k){const f=HYD.fl[k];if(!f){const d=LK[CUR].qDef[k];return '– m³/s (ei laskettavissa'+(d!=null?'; riskisäteissä oletus '+fmt(d,0)+' m³/s':'')+')';}return fmt(f.q,1)+' m³/s ('+(f.est?'laskettu, 7 vrk ka. '+dDate(f.dSt)+'–'+dDate(f.date):dDate(f.date))+(f.live?'':', tallenne')+')';}
 function qf(k){const f=HYD.fl[k];return f?fmt(f.q,1):'–';}
-function qMax(k){const f=HYD.fl[k];return f&&f.max7!=null?fmt(f.max7,0)+' m³/s':'–';}
+function qMax(k){const f=HYD.fl[k];return f&&f.max14!=null?fmt(f.max14,0)+' m³/s':'–';}
 function fr(k){const f=FEAT.find(x=>x.k===k);return f?Math.round(f.out):'–';}
 function iceEstimate(){
   const d=ST.daily;if(!d)return null;const t=d.t;let start=0;
@@ -483,12 +493,21 @@ let RISK=[];let HYD=null;
 const HZR=[0,0.4,0.65,1,1,1,1];
 const HZL=['ei havaittu','2–4 päivää','5–9 päivää','10–19 päivää','20–39 päivää','40+ päivää','sula koko talven'];
 const HZC=[[202,236,250],[244,239,175],[245,219,57],[247,155,40],[218,54,65],[127,19,103],[60,67,69]];
-function fQ(f){if(!f.q)return 0;const v=HYD.fl[f.q];return v?v.q:LK[CUR].qDef[f.q];}
+/* v3.3: vaara-alueen säde 14 vrk:n suurimmasta virtaamasta. Virran ohentama jää ei kasva takaisin heti, kun virtaama laskee
+   (Rengon kanava 16.12.2026 43 m³/s -> 21.12. 12,5 m³/s: säde olisi kutistunut 465 -> 220 m). 14 vrk on oletus. */
+function fQ(f){if(!f.q)return 0;const v=HYD.fl[f.q];return v?Math.max(v.q,v.max14||0):LK[CUR].qDef[f.q];}
 function computeRisk(){HYD=hydro();
   FEAT.forEach(f=>{const Q=fQ(f)||0;f.out=f.o[0]+f.o[1]*Q;f.full=f.fr!=null?f.fr*f.out:f.f[0]+f.f[1]*Q;});
   RISK=C.map(c=>{let r=0;for(let j=0;j<FEAT.length;j++){const f=FEAT[j];let out=f.out;if(f.ob){const m=f.ob[c.basin]!=null?f.ob[c.basin]:f.ob['*'];out*=m;}const full=Math.min(f.full,out*0.999);const dd=c.fd[j];const v=dd<=full?1:(dd>=out?0:1-(dd-full)/(out-full));r=Math.max(r,(f.w||1)*v);}
     r=Math.max(r,HZR[c.hz]);return clamp(r,0,1);});}
-function iceM(){const v=LS().ice;if(v!=null&&v!=='')return(+v)/100;const e=iceEstimate();return e?((e.lo+e.hi)/2)/100:0.15;}
+/* v3.3: jäämittauksella on päivä. Yli 7 vrk vanha tai päiväämätön ei ole enää "mitattu": siitä varoitetaan, ja laskussa käytetään
+   suurempaa luvuista mittaus ja pakkassumman arvio (vain vesipatsaan syvyyteen, ei kantavuuteen). */
+const ICE_VRK=7;
+function iceMeas(){const v=LS().ice;if(v==null||v===''||isNaN(+v))return null;const t=LS().iceT||null;const vrk=t?Math.max(0,Math.floor((hkMidnight(Date.now())-hkMidnight(t))/86400000+0.5)):null;
+  return{cm:+v,t,vrk,tuore:vrk!=null&&vrk<=ICE_VRK};}
+function pvTxt(ms){const p=hkParts(new Date(ms));return(+p.day)+'.'+(+p.month)+'.'+p.year;}
+function iceTag(m){return m.t==null?'mittauspäivä puuttuu':'mitattu '+pvTxt(m.t)+(m.tuore?'':', '+m.vrk+' vrk vanha');}
+function iceM(){const m=iceMeas();if(m&&m.tuore)return m.cm/100;const e=iceEstimate();const est=e?((e.lo+e.hi)/2)/100:0.15;return m?Math.max(m.cm/100,est):est;}
 function ctxFor(h){const se=seasonOf(h.t);const k=darkK(h);return{tgt:se.dayT+(se.nightT-se.dayT)*k,se,k,off:HYD.off,ice:iceM(),drop:HYD.dMax14};}
 function cellScore(c,x){const de=c.d+x.off;const wc=de-0.9*x.ice;if(wc<0.4)return 0;
   const fd=Math.exp(-0.5*Math.pow((de-x.tgt)/0.95,2));const fs=clamp((c.rel-0.8)/2.2,0,1);const fh=HR[c.i];const w=x.se.w;
@@ -524,7 +543,7 @@ function whyCell(c,x){const de=c.d+x.off;const parts=[];parts.push('syvyys nyt ~
 const LT={
  kyrkos:{
   alerts:()=>[`<div class="bad"><b>Heikon jään alueet (satelliittiaineisto):</b> Kyrkösselän keskiosa ja itäranta, Lintusaaret, Kurkku ja sen eteläsuu sekä Rengon kanavalta pohjoiseen ulottuva vyö. Värialueilla jää on heikkoa tai sitä ei ole koko talvena – malli sulkee pois 10+ päivän alueet ja painaa alas 2–9 päivän alueet. Lähde: Järvihärveli, hazor.iki.fi/ice/danger.</div>`,
-   `<div class="bad"><b>Virtapaikat – ei mennä:</b><br>• Täyttökanavan suu ja eteläpään pääuoma: tulo ${qTxt('in')}, 7 vrk huippu ${qMax('in')}.<br>• Kurkku ja pohjoisaltaan uoma sekä voimalaitoksen otto pohjoiskärjessä: lähtö ${qTxt('out')}, 7 vrk huippu ${qMax('out')}.<br>• Lämpövoimalaitoksen vesirakenne itärannalla: varo (${fr('sevo')} m säde; satelliittiaineistossa ei näy heikkoa jäätä laitoksen edustalla).</div>`],
+   `<div class="bad"><b>Virtapaikat – ei mennä:</b><br>• Täyttökanavan suu ja eteläpään pääuoma: tulo ${qTxt('in')}, 14 vrk huippu ${qMax('in')}.<br>• Kurkku ja pohjoisaltaan uoma sekä voimalaitoksen otto pohjoiskärjessä: lähtö ${qTxt('out')}, 14 vrk huippu ${qMax('out')}.<br>• Lämpövoimalaitoksen vesirakenne itärannalla: varo (${fr('sevo')} m säde; satelliittiaineistossa ei näy heikkoa jäätä laitoksen edustalla).</div>`],
   guide:()=>`Virtapaikat: ei mennä – kanavan suu ja eteläpään pääuoma (${qf('in')} m³/s), Kurkku ja pohjoiskärjen otto (${qf('out')} m³/s), lämpövoimalan vesirakenne.`,
   ice:()=>[`<div class="bad"><b>Virtaus sisään:</b> täyttökanavasta ${qTxt('in')}. Kanavan suu ja suora pääuoma koilliseen: heikko tai avoin jää.</div>`,
    `<div class="bad"><b>Virtaus ulos:</b> ${qTxt('out')}. Koko läpivirtaus kulkee Kurkun kapeikon ja pohjoisaltaan uoman kautta voimalaitoksen ottoon pohjoiskärjessä. Kurkku ja kärki: ei mennä.</div>`,
@@ -539,7 +558,7 @@ const LT={
   rule:'Kyrkösjärven jäällä kulkee talvisin latureitistö – pidä reiät ja välineet erillään laduilta.'},
  hirvi:{
   alerts:()=>[`<div class="bad"><b>Heikon jään alueet (satelliittiaineisto):</b> Varpulan padon alapuoli ja sieltä länteen kulkeva salmi, Hirvikosken purkukohta luoteiskulmassa sekä Kylmäkosken kanavan suu ja Kurjensalon kapea eteläpäässä. Malli sulkee pois 10+ päivän alueet ja painaa alas 2–9 päivän alueet. Lähde: Järvihärveli, hazor.iki.fi/ice/danger.</div>`,
-   `<div class="bad"><b>Virtapaikat – ei mennä:</b><br>• Kylmäkosken kanavan suu ja Kurjensalon kapea: tulo arviolta ${qTxt('in')} – ei mittausasemaa.<br>• Varpulan säännöstelypato ja salmi länteen: juoksutus ${qTxt('varp')}, 7 vrk huippu ${qMax('varp')}.<br>• Hirvikosken purku luoteiskulmassa: lähtö ${qTxt('out')}, 7 vrk huippu ${qMax('out')}.</div>`],
+   `<div class="bad"><b>Virtapaikat – ei mennä:</b><br>• Kylmäkosken kanavan suu ja Kurjensalon kapea: tulo arviolta ${qTxt('in')} – ei mittausasemaa.<br>• Varpulan säännöstelypato ja salmi länteen: juoksutus ${qTxt('varp')}, 14 vrk huippu ${qMax('varp')}.<br>• Hirvikosken purku luoteiskulmassa: lähtö ${qTxt('out')}, 14 vrk huippu ${qMax('out')}.</div>`],
   guide:()=>`Virtapaikat: ei mennä – Kylmäkosken kanavan suu ja Kurjensalon kapea (arviolta ${qf('in')} m³/s), Varpulan pato ja salmi länteen (${qf('varp')} m³/s), Hirvikosken purku (${qf('out')} m³/s).`,
   ice:()=>[`<div class="bad"><b>Virtaus sisään:</b> Nurmonjoen vesi tulee Kylmäkosken padolta täyttökanavaa pitkin altaan eteläpäähän (ELY). Tulovirtaamaa ei mitata; vesitaseesta laskettuna ${qTxt('in')}. Kanavan suu ja Kurjensalon kapea: heikko jää.</div>`,
    `<div class="bad"><b>Varpulan pato:</b> Varpula on noin 3 m Hirvijärveä ylempänä, ja sen juoksutus (${qTxt('varp')}) tulee padolta altaan itäpuolelle. Padon edusta ja salmi länteen: satelliitissa jää avautuu 2–39 päivää ennen muuta järveä.</div>`,
@@ -566,9 +585,11 @@ function selR(){return ST.res[ST.sel];}
 function renderAll(){if(!ST.ready)return;renderLakeStatic();renderAlerts();renderVerdict();renderZoneTable();renderTimeline();renderSched();renderAstro();renderFacts();renderGuide();renderIce();renderSettings();renderMap();}
 function renderAlerts(){const el=document.getElementById('alerts');const a=[];
   LT[CUR].alerts().forEach(x=>a.push(x));
-  if(HYD.dMax14<-0.1)a.push(`<div class="warn"><b>Pinta laskenut ${fmt(-HYD.dMax14*100,0)} cm</b> 14 vrk:n huipusta (nyt ${fmt(HYD.lvlNow,2)} m, ${dDate(HYD.lvlDate)}). Rannoilla ja matalikoilla halkeamia, jää voi olla ontto tai pohjassa.</div>`);
-  if(LS().ice==null||LS().ice==='')a.push(`<div class="warn">Jään paksuutta ei ole syötetty. Mittaa ja kirjaa Jääturva-välilehdelle.</div>`);
-  else if(+LS().ice<10)a.push(`<div class="bad"><b>Teräsjäätä vain ${LS().ice} cm.</b> Suositus vähintään 10 cm.</div>`);
+  if(HYD.dMax14<-0.1)a.push(`<div class="warn"><b>Pinta laskenut ${fmt(-HYD.dMax14*100,0)} cm</b> 14 vrk:n huipusta (nyt ${lvlTxt()}, ${dDate(HYD.lvlDate)}). Rannoilla ja matalikoilla halkeamia, jää voi olla ontto tai pohjassa.</div>`);
+  const im=iceMeas();
+  if(!im)a.push(`<div class="warn">Jään paksuutta ei ole syötetty. Mittaa ja kirjaa Jääturva-välilehdelle.</div>`);
+  else{if(im.cm<10)a.push(`<div class="bad"><b>Teräsjäätä vain ${fmt(im.cm,0)} cm</b> (${iceTag(im)}). Suositus vähintään 10 cm.</div>`);
+    if(!im.tuore)a.push(`<div class="warn"><b>Jäämittaus on vanha:</b> ${fmt(im.cm,0)} cm, ${iceTag(im)}. Mittaa uudelleen ja kirjaa Jääturva-välilehdelle.</div>`);}
   const wh=ST.res.slice(ST.dayIdx*24,ST.dayIdx*24+24).filter(r=>r.h.warn.length);if(wh.length)a.push(`<div class="warn">Suojasää ja sadetta klo ${hr(wh[0].h.t)}–${hr(wh[wh.length-1].h.t)+1}: vettä ja sohjoa jäällä, virtaamat voivat kasvaa.</div>`);
   el.innerHTML=a.join('');}
 function renderVerdict(){const d=curDay();const r=ST.res[d.bestI];const z=Z[d.zone];const sz=d.second!=null?Z[d.second]:null;
@@ -580,7 +601,7 @@ function renderVerdict(){const d=curDay();const r=ST.res[d.bestI];const z=Z[d.zo
    <div>${z.t}</div>
    ${sz?`<div class="mute" style="margin-top:6px">Varapaikka: <b>${sz.n}</b> – ${sz.t}</div>`:''}
    ${d.dayBest?`<div class="mute" style="margin-top:6px">Valoisa aika: <b>${Z[d.dayBest.z.zs[0].z].n}</b> (indeksi ${d.dayBest.idx}) – syvemmät reunat.</div>`:''}
-   <div class="src" style="margin-top:6px">Alueen pisteet ${fmt(r.z.zs[0].s,2)} · aktiivisuus ${fmt(r.a.A,2)} · tavoitesyvyys ${fmt(r.z.x.tgt,1)} m · syvyyskorjaus ${sgn(HYD.off,2)} m · jää ${fmt(iceM()*100,0)} cm ${LS().ice?'(mitattu)':'(arvio)'}</div>`;
+   <div class="src" style="margin-top:6px">Alueen pisteet ${fmt(r.z.zs[0].s,2)} · aktiivisuus ${fmt(r.a.A,2)} · tavoitesyvyys ${fmt(r.z.x.tgt,1)} m · syvyyskorjaus ${sgn(HYD.off,2)} m · jää ${fmt(iceM()*100,0)} cm (${(m=>m?iceTag(m):'arvio')(iceMeas())})</div>`;
   const tc=topPicks(ST.res[ST.sel]);ST.top=tc;const sr=selR();
   document.getElementById('pts').innerHTML=tc.length?tc.map((o,i)=>`<div class="pt"><div class="n">${i+1}</div><div><b>${Z[o.c.z].n}</b><div class="c">${dmsLL(o.c.lat,o.c.lon)}</div><div class="c mute">${o.c.lat.toFixed(5)}, ${o.c.lon.toFixed(5)}</div><div class="src">${whyCell(o.c,sr.z.x)}</div></div><div class="eff">${Math.round(o.s*100)}</div></div>`).join('')+`<div class="src">Pisteet valitulle tunnille klo ${hhmm(sr.h.t)}. Ruudun koko 25 m – reiät reunan poikki.</div>`:'<div class="mute">Ei sopivia ruutuja.</div>';}
 function renderZoneTable(){const r=selR();document.getElementById('zoneTable').innerHTML=`<div class="src">Klo ${hhmm(r.h.t)} · aktiivisuus ${fmt(r.a.A,2)}</div><table><tr><th>Alue</th><th>Pisteet</th><th>Syvyys</th></tr>`+r.z.zs.map(o=>`<tr><td>${Z[o.z].n}</td><td class="eff">${Math.round(o.s*100)}</td><td>${Z[o.z].dr}</td></tr>`).join('')+``+Z.filter(z=>EXCL.has(z.k)&&z.k!=='X').map(z=>`<tr><td class="mute">${z.n}</td><td class="eff n">ei</td><td>${z.dr}</td></tr>`).join('')+`</table>`;}
@@ -635,10 +656,10 @@ function renderFacts(){const r=selR();const h=r.h;const x=r.z.x;document.getElem
   rows.push(['Tuuli',fmt(h.W,1)+' m/s','',evB(h.src==='havainto'?'mitattu':'malli'),'Ei vaikuta jään alla. Kalastajan pakkasen purevuus ja reiän jäätyminen.']);
   rows.push(['Ilmanpaine',fmt(h.P,1)+' hPa','',evB(h.src==='havainto'?'mitattu':'malli'),'Muutos 3 h: '+sgn(h.dp3,1)+' hPa.']);
   rows.push(['Tavoitesyvyys tunnille',fmt(x.tgt,1)+' m','',evB('malli'),'Päivällä '+fmt(x.se.dayT,1)+' m, pimeässä '+fmt(x.se.nightT,1)+' m (vuodenajan mukaan). Hämäryys '+fmt(x.k,2)+'.']);
-  rows.push(['Vedenkorkeus',fmt(HYD.lvlNow,2)+' m ('+dDate(HYD.lvlDate)+(ST.hy.lvl.live?'':', tallenne')+')','',evB('mitattu'),'SYKE '+LK[CUR].lvl.n+'. Muutos 7 vrk '+sgn(HYD.d7==null?null:HYD.d7*100,0)+' cm, 14 vrk huipusta '+sgn(HYD.dMax14*100,0)+' cm. Syvyyskorjaus kartalle '+sgn(HYD.off,2)+' m (vertailutaso '+fmt(+LS().mapRef,2)+' m, '+(LS().mapRef==LK[CUR].mapRef?'oletus':'oma')+').']);
+  rows.push(['Vedenkorkeus',lvlTxt()+' ('+dDate(HYD.lvlDate)+(ST.hy.lvl.live?'':', tallenne')+')','',evB('mitattu'),'SYKE '+LK[CUR].lvl.n+'. Muutos 7 vrk '+sgn(HYD.d7==null?null:HYD.d7*100,0)+' cm, 14 vrk huipusta '+sgn(HYD.dMax14*100,0)+' cm. Syvyyskorjaus kartalle '+sgn(HYD.off,2)+' m (vertailutaso '+fmt(+LS().mapRef,2)+' m, '+(LS().mapRef==LK[CUR].mapRef?'oletus':'oma')+').']);
   rows.push(['Heikko jää (satelliitti)','luokiteltu 25 m ruuduille','',evB('mitattu'),'Järvihärveli / hazor.iki.fi: montako kevätpäivää kohta on ollut auki muun jään kestäessä (2021–2026). 10+ päivää = ei mennä, 5–9 = riski 0,65, 2–4 = riski 0,4.']);
   LT[CUR].facts().forEach(f=>rows.push([f[0],f[1],'',evB(f[2]),f[3]]));
-  const ie=iceEstimate();rows.push(['Jää',LS().ice?LS().ice+' cm (mitattu)':(ie?fmt(ie.lo,0)+'–'+fmt(ie.hi,0)+' cm (arvio)':'–'),'',evB(LS().ice?'mitattu':'laskettu'),'Vähentää vesipatsasta (0,9 × paksuus). Arvio ei päde virtapaikoilla.']);
+  const ie=iceEstimate();const im=iceMeas();rows.push(['Jää',im?fmt(im.cm,0)+' cm ('+iceTag(im)+')':(ie?fmt(ie.lo,0)+'–'+fmt(ie.hi,0)+' cm (arvio)':'–'),'',evB(im&&im.tuore?'mitattu':im?'oletus':'laskettu'),'Vähentää vesipatsasta (0,9 × paksuus). Arvio ei päde virtapaikoilla.']);
   rows.push(['Lumi jäällä',snowIceCm(h)+' cm','',evB(LS().snowIce?'mitattu':'oletus'),'Himmentää valoa jään alla → päiväsyönti paranee hieman.']);
   rows.push(['Pohjan kovuus',`Genesis-kuva`,'',evB('malli'),LT[CUR].hard]);
   {const ox=LK[CUR].oxy[x.se.k];rows.push(['Happi',ox?'syvät alas (>'+fmt(ox[0],1)+' m)':'ei painotusta','',evB('konsensus'),LT[CUR].oxy]);}
@@ -658,10 +679,11 @@ function renderIce(){const ie=iceEstimate();const iw=[];
   const R=ST.res.slice(0,48).filter(r=>r.h.warn.length);if(R.length)iw.push(`<div class="warn"><b>Suoja ja sade</b> ${dayName(R[0].h.t)} klo ${hh(R[0].h.t)} alkaen: vettä jään päällä, sohjo. Teräsjää ei ohene vuorokaudessa paljon, mutta lumi kastuu ja kulku vaikeutuu.</div>`);
   document.getElementById('iceWarn').innerHTML=iw.join('');
   document.getElementById('iceEst').innerHTML=ie?`<p>Pakkasvuorokausisumma ${fmt(ie.fdd,0)} °C·vrk ${dayName(ie.from)} alkaen (edellisen suojajakson jälkeen, Seinäjoen lentoasema). Stefanin kaavalla (kerroin 1,7–2,7) teräsjää noin <b>${fmt(ie.lo,0)}–${fmt(ie.hi,0)} cm</b> seisovan veden kohdalla.</p><div class="src">${evB('laskettu')} Suuntaa-antava. Ei päde virtapaikoilla, lumen alla kasvu hitaampaa. Mittaa aina itse.</div>`:'<div class="mute">Ei dataa.</div>';
-  document.getElementById('iIce').value=LS().ice??'';document.getElementById('iSnow').value=LS().snowIce??'';}
+  document.getElementById('iIce').value=LS().ice??'';{const im=iceMeas(),p=im&&im.t?hkParts(new Date(im.t)):null;document.getElementById('iIceD').value=p?p.year+'-'+p.month+'-'+p.day:'';
+    document.getElementById('iceAge').innerHTML=im?(im.tuore?'Voimassa: '+iceTag(im)+'.':'<b>Vanhentunut: '+iceTag(im)+'.</b> Mittaus on voimassa '+ICE_VRK+' vrk.'):'Päivä tulee itsestään, kun kirjaat paksuuden.';}document.getElementById('iSnow').value=LS().snowIce??'';}
 function renderSettings(){const lk=LK[CUR];document.getElementById('iArea').innerHTML=lk.areas.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('');
   document.getElementById('iRef').value=LS().mapRef;document.getElementById('iAdj').value=LS().sykeAdj;document.getElementById('iArea').value=LS().area;document.getElementById('iKey').value=S.mmlKey||'';
-  document.getElementById('refInfo').innerHTML=`SYKE ${lk.lvl.n} nyt ${fmt(HYD.lvlNow,2)} m (${dDate(HYD.lvlDate)}). Kartan syvyyksiin lisätään ${sgn(HYD.off,2)} m. ${lk.refTxt} Varmista sama korkeusjärjestelmä.`;
+  document.getElementById('refInfo').innerHTML=`SYKE ${lk.lvl.n} nyt ${fmt(HYD.lvlNow-(+LS().sykeAdj||0),2)} m (${dDate(HYD.lvlDate)})${+LS().sykeAdj?', korjattuna '+fmt(HYD.lvlNow,2)+' m':''}. Kartan syvyyksiin lisätään ${sgn(HYD.off,2)} m. ${lk.refTxt} Varmista sama korkeusjärjestelmä.`;
   const lv=s=>s?(s.live?'live':'tallenne'):'–';
   const src=[['FMI ennuste',ST.fc&&ST.fc.src],['FMI havainnot',ST.obs&&ST.obs.src],['FMI vrk-lämpö',ST.daily&&(ST.daily.live?'live':'tallenne')],['Open-Meteo',ST.om?(ST.om.live?'live':'tallenne'):'ei käytössä'],['SYKE vedenkorkeus (Paikka '+lk.lvl.id+')',lv(ST.hy.lvl)]];
   lk.series.forEach(s=>src.push(['SYKE '+s.n+' (Paikka '+s.id+')',lv(ST.hy[s.k])]));
@@ -783,9 +805,9 @@ function drawCells(){if(!map)return;const r=selR();const sc=r.z.sc;const x=r.z.x
 function updateMapHour(){const r=selR();const sl=document.getElementById('hourSl');if(sl)sl.value=r.h.i-ST.dayIdx*24;const hl=document.getElementById('hourLbl');if(hl)hl.textContent=dayName(r.h.t)+' klo '+hhmm(r.h.t);const hi=document.getElementById('hourInfo');if(hi)hi.textContent=` · indeksi ${r.idx} · ${r.a.P[0].v} · ${r.h.src||''}`;if(map)drawCells();}
 function startGps(){if(!navigator.geolocation){document.getElementById('gpsInfo').textContent='Paikannus ei käytettävissä.';return;}
   navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];if(map){if(!gpsM){gpsM=L.circleMarker(ll,{radius:7,color:'#fff',weight:2,fillColor:'#5fb3ff',fillOpacity:1}).addTo(map);gpsC=L.circle(ll,{radius:p.coords.accuracy,color:'#5fb3ff',weight:1,fillOpacity:.08}).addTo(map);map.setView(ll,Math.max(map.getZoom(),16));}else{gpsM.setLatLng(ll);gpsC.setLatLng(ll).setRadius(p.coords.accuracy);}}
-    const best=cellAt(ll[0],ll[1]);const feats=FEAT.map(f=>[f.n,f.g==='ln'?distLine(ll,f.ll):distM(ll,f.ll)]).sort((a,b)=>a[1]-b[1]);
+    const best=cellAt(ll[0],ll[1]);const feats=FEAT.map(f=>[f.n,f.g==='ln'?distLine(ll,f.ll):distM(ll,f.ll),f]).sort((a,b)=>a[1]-b[1]);const osuu=feats.find(f=>f[1]<=(f[2].w===0.5?0:f[2].full))||null;
     let s=`Tarkkuus ±${Math.round(p.coords.accuracy)} m. `;if(best){s+=`<b>${Z[best.z].n}</b>, syvyys nyt ~${fmt(best.d+HYD.off,1)} m. `;}else{const o=Object.keys(LK).find(k=>k!==CUR&&L.latLngBounds(DATA.L[k].lake[0],DATA.L[k].lake[1]).pad(0.05).contains(ll));s+=o?`Olet ${LK[o].n}llä – vaihda järvi ylhäältä. `:'Kartta-alueen ulkopuolella. ';}
-    s+=`Lähin virtapaikka: ${feats[0][0]} ${Math.round(feats[0][1])} m.`;const lv=lahinVaara(ll);if(lv&&lv.d>=60&&lv.d<300)s+=` Oma varopiste ${escH(lv.p.nimi)} ${Math.round(lv.d)} m.`;if(best&&RISK[best.i]>=.99)s=`<div class="bad"><b>Olet jääriskialueella!</b> ${s}</div>`;else if(best&&RISK[best.i]>0)s=`<div class="warn"><b>Virtapaikan vaikutusalueella – tuuraa.</b> ${s}</div>`;if(lv&&lv.d<60&&s.indexOf('class="bad"')<0)s=`<div class="bad"><b>Oma varopiste ${escH(lv.p.nimi)} ${Math.round(lv.d)} m!</b> ${s}</div>`;document.getElementById('gpsInfo').innerHTML=s;},
+    s+=`Lähin virtapaikka: ${feats[0][0]} ${Math.round(feats[0][1])} m.`;const lv=lahinVaara(ll);if(lv&&lv.d>=60&&lv.d<300)s+=` Oma varopiste ${escH(lv.p.nimi)} ${Math.round(lv.d)} m.`;if((best&&RISK[best.i]>=.99)||(!best&&osuu))s=`<div class="bad"><b>Olet jääriskialueella!</b> ${s}</div>`;else if(best&&RISK[best.i]>0)s=`<div class="warn"><b>Virtapaikan vaikutusalueella – tuuraa.</b> ${s}</div>`;if(lv&&lv.d<60&&s.indexOf('class="bad"')<0)s=`<div class="bad"><b>Oma varopiste ${escH(lv.p.nimi)} ${Math.round(lv.d)} m!</b> ${s}</div>`;document.getElementById('gpsInfo').innerHTML=s;},
     e=>{document.getElementById('gpsInfo').textContent='Paikannus epäonnistui: '+e.message;},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
 function gpx(){const pts=(ST.top||[]).map((o,i)=>`<wpt lat="${o.c.lat.toFixed(6)}" lon="${o.c.lon.toFixed(6)}"><name>MADE${i+1}</name><desc>${LK[CUR].n}: ${Z[o.c.z].n} ${fmt(o.c.d+HYD.off,1)} m</desc></wpt>`).join('\n');
   const zs=Z.filter(z=>z.lat&&!EXCL.has(z.k)).map(z=>`<wpt lat="${z.lat}" lon="${z.lon}"><name>${z.k}-${z.n.replace(/[^\wÅÄÖåäö ]/g,'').slice(0,14)}</name></wpt>`).join('\n');
@@ -803,7 +825,8 @@ function bind(){
   document.getElementById('bGps').addEventListener('click',startGps);
   document.getElementById('bGpx').addEventListener('click',gpx);document.getElementById('bCopy').addEventListener('click',copyPts);
   const num=v=>v===''?null:Number(String(v).replace(',','.'));
-  ['iIce','iSnow'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{LS().ice=num(document.getElementById('iIce').value);LS().snowIce=num(document.getElementById('iSnow').value);saveS();computeAll();renderAll();}));
+  document.getElementById('iIceD').addEventListener('change',e=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(e.target.value);const t=m?Date.UTC(+m[1],+m[2]-1,+m[3],10):null;LS().iceT=t?Math.min(t,Date.now()):null;saveS();computeAll();renderAll();});
+  ['iIce','iSnow'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const u=num(document.getElementById('iIce').value);if(id==='iIce')LS().iceT=u==null?null:Date.now();LS().ice=u;LS().snowIce=num(document.getElementById('iSnow').value);saveS();computeAll();renderAll();}));
   document.getElementById('bSave').addEventListener('click',()=>{if(!ST.ready)return;LS().mapRef=num(document.getElementById('iRef').value)??LK[CUR].mapRef;LS().sykeAdj=num(document.getElementById('iAdj').value)??0;const aCh=LS().area!==document.getElementById('iArea').value;LS().area=document.getElementById('iArea').value;if(aCh)ST.mapFitted=false;const k=document.getElementById('iKey').value.trim();const kChanged=k!==S.mmlKey;S.mmlKey=k;saveS();if(kChanged&&map){map.remove();map=null;ov=null;riskLayer=null;lblLayer=null;topLayer=null;gpsM=null;gpsC=null;ST.mapFitted=false;}computeAll();renderAll();toast('Tallennettu');});
   document.getElementById('bReset').addEventListener('click',()=>{S.L[CUR]=defL(CUR);saveS();ST.mapFitted=false;computeAll();renderAll();});
   document.getElementById('selLake').addEventListener('change',e=>switchLake(e.target.value));
@@ -816,6 +839,14 @@ function resetMapLayers(){if(!map)return;[ov,riskLayer,lblLayer,topLayer,omaLaye
 function switchLake(id){if(!LK[id]||id===CUR)return;S.lake=id;saveS();ST.ready=false;initLake(id);resetMapLayers();ST.mapFitted=false;ST.sel=null;ST.selDay=null;ST.top=[];
   document.title='Matikkaraketti – '+LK[id].n;document.getElementById('verdict').innerHTML='<div class="mute">Haetaan '+LK[id].n+'…</div>';document.getElementById('alerts').innerHTML='';document.getElementById('pts').innerHTML='';
   loadAll().catch(e=>{document.getElementById('verdict').innerHTML='<div class="bad">Virhe: '+e.message+'</div>';console.error(e);});}
+/* v3.3: taustalle auki jäänyt sovellus näytti seuraavana aamuna eilisen otsikolla "Tänään". Päivitys, kun sovellus tulee näkyviin tai on
+   näkyvissä: heti päivän vaihduttua, muuten 30 min välein. */
+const PAIVITYS_MS=30*60000;let paivittyy=false;
+function paivitaJosVanha(){if(document.visibilityState==='hidden'||!ST.ready||paivittyy)return;const now=Date.now();
+  if(hkMidnight(now)===ST.day0&&now-(ST.ladattu||0)<PAIVITYS_MS)return;
+  const a=document.activeElement;if(a&&a.matches('input:not([type=range]),select'))return;   // ei pyyhitä kesken kirjoituksen
+  paivittyy=true;loadAll().catch(e=>console.error(e)).finally(()=>{paivittyy=false;});}
+document.addEventListener('visibilitychange',paivitaJosVanha);window.addEventListener('pageshow',paivitaJosVanha);window.addEventListener('focus',paivitaJosVanha);setInterval(paivitaJosVanha,60000);
 document.addEventListener('DOMContentLoaded',()=>{initLake(CUR);document.getElementById('selLake').value=CUR;bind();loadAll().catch(e=>{document.getElementById('verdict').innerHTML='<div class="bad">Virhe: '+e.message+'</div>';console.error(e);});});
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
