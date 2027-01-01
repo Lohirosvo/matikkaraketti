@@ -31,7 +31,7 @@ Avaa sovellus kerran kentän alueella, niin se aukeaa myös jäällä ilman kent
 - Syvyys on luettu kartan värisävyistä (Kyrkösjärvi noin ±0,4 m, Hirvijärvi metrin vyöhykkeistä interpoloituna noin ±0,5 m). Kovuuserot ovat pieniä.
 - Kartan vertailutaso on oletuksena Kyrkösjärvellä 81,60 m (MML:n maastokartta, N2000) ja Hirvijärvellä 88,70 m; vaihda Asetuksissa oman kartan tekokorkeuteen. SYKE:n lukemat ovat N43-järjestelmässä: Kyrkösjärvellä niihin lisätään SYKE:n tasokorjaus +0,53 m (Hydrologiarajapinta, VedenkTasoTieto, 1.1.2027).
 - Virtapaikkojen vaara-alue lasketaan 14 vrk:n suurimmasta virtaamasta, koska virran ohentama jää ei kasva takaisin heti (14 vrk on oletus).
-- Jääarvio on pakkassumma, josta suojapäivien lämpösumma on vähennetty (Seinäjoen lentoasema). FMI:n vuorokausihaku vastaa ajoittain tyhjää: haku yritetään uudelleen, ja vanhentuneista lämpötiedoista varoitetaan.
+- Jääarvio on pakkassumma, josta suojapäivien lämpösumma on vähennetty (Seinäjoen lentoasema). FMI:n vuorokausihaku vastaa ajoittain tyhjää: varalähde on Pilkkitutkan hakuajon `lampohistoria` (`../pilkkitutka/data/pilkki.json`), ja vanhentuneista lämpötiedoista varoitetaan.
 - Oma jäämittaus on voimassa 7 vrk mittauspäivästä; sen jälkeen sovellus pyytää mittaamaan uudelleen.
 - Sovellus päivittyy itse, kun se tulee näkyviin ja päivä on vaihtunut tai tiedot ovat yli 30 min vanhoja.
 - Hirvijärven tulovirtaamaa (Kylmäkosken kanava) ei mitata. Se lasketaan vesitaseesta: lähtö − Varpula + pinta-ala × pinnan muutos (7 vrk). Lähtömittaus voi sisältää Nurmonjoen ohivirtaaman, jolloin arvio on yläkanttiin.
