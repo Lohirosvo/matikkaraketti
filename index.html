@@ -256,7 +256,7 @@ li{margin:3px 0}
   <div class="card"><h2>Tietolähteet</h2><div id="srcList" class="src"></div></div>
   <div class="row"><button class="btn" id="bSave">Tallenna ja laske uudelleen</button><button class="btn" id="bReset">Palauta oletukset</button></div>
 </section>
-<div class="foot">Matikkaraketti v3.3 · 1.1.2027 · Kyrkösjärvi ja Hirvijärvi · Syvyys/kovuus: C-MAP Genesis Social Map (kuvasta luettu). Heikot jäät: Järvihärveli, hazor.iki.fi/ice/danger (Sentinel-2, Landsat; CC BY 4.0). Saarten nimet: Kyrönjoen Koskihäjyt. Sää: Ilmatieteen laitos avoin data (CC BY 4.0), varalla Open-Meteo. Vesi: SYKE Hydrologiarajapinta. Kartta: © OpenStreetMap, Esri, MML. Malli on arvio – jään tarkistat aina itse.</div>
+<div class="foot">Matikkaraketti v3.3.1 · 1.1.2027 · Kyrkösjärvi ja Hirvijärvi · Syvyys/kovuus: C-MAP Genesis Social Map (kuvasta luettu). Heikot jäät: Järvihärveli, hazor.iki.fi/ice/danger (Sentinel-2, Landsat; CC BY 4.0). Saarten nimet: Kyrönjoen Koskihäjyt. Sää: Ilmatieteen laitos avoin data (CC BY 4.0), varalla Open-Meteo. Vesi: SYKE Hydrologiarajapinta. Kartta: © OpenStreetMap, Esri, MML. Malli on arvio – jään tarkistat aina itse.</div>
 </main>
 
 <script src="leaflet/leaflet.js"></script>
@@ -347,6 +347,10 @@ async function fmi(q,params){
   const times=[];for(let i=2;i<p.length;i+=3)times.push(p[i]*1000);
   const out={times,f:{}};fields.forEach((k,j)=>{out.f[k]=times.map((_,i)=>v[i*fields.length+j]);});
   const nm=x.getElementsByTagNameNS('*','name');out.place=nm.length?nm[0].textContent:'';return out;}
+/* v3.3.1: FMI:n vuorokausihaku vastaa ajoittain tyhjää samaan kyselyyn (todettu 1.1.2027). Uusi yritys enintään 3 kertaa hieman eri
+   alkuajalla, jotta välimuistissa oleva tyhjä vastaus ei toistu. Jakso 150 vrk: koko talven pakkaset mukaan myös keväällä. */
+async function fmiVrk(day0){let virhe;for(let i=0;i<4;i++){if(i)await new Promise(r=>setTimeout(r,600*i));
+  try{return await fmi('fmi::observations::weather::daily::multipointcoverage',{fmisid:137188,starttime:iso(day0-150*86400000-i*3600000),endtime:iso(day0),parameters:'tday'});}catch(e){virhe=e;}}throw virhe;}
 function snapSeries(s){const n=s.f.length,times=[],f={};s.f.forEach(k=>f[k]=[]);for(let i=0;i*n<s.v.length;i++){times.push((s.start+i*s.step)*1000);s.f.forEach((k,j)=>f[k].push(s.v[i*n+j]));}return{times,f};}
 const iso=ms=>new Date(ms).toISOString().replace(/\.\d+Z$/,'Z');
 
@@ -373,7 +377,7 @@ async function loadAll(){
   jobs.push(fmi('fmi::observations::weather::multipointcoverage',{fmisid:137188,starttime:iso(Math.min(day0,now-48*3600000)),parameters:'t2m,p_sea,ws_10min,n_man,r_1h',timestep:60})
     .then(d=>{X.obs={times:d.times,T:d.f.t2m,P:d.f.p_sea,W:d.f.ws_10min,N:d.f.n_man.map(x=>x==null?null:Math.min(100,x/8*100)),R:d.f.r_1h,src:'FMI havainnot Seinäjoki lentoasema',live:true};chip('obs','FMI havainnot ✓','ok');})
     .catch(e=>{const m=muistista('obs');if(m){X.obs=Object.assign(m,{src:'FMI havainnot Seinäjoki lentoasema (haettu '+tallAika(m.hae)+')',err:e.message});chip('obs','FMI havainnot: haettu '+tallAika(m.hae),'old');return;}const s=snapSeries(snap.obs);X.obs={times:s.times,T:s.f.T,P:s.f.P,W:s.f.W,N:s.f.Nokt.map(x=>x==null?null:x/8*100),R:s.f.R,src:'FMI havainnot (tallenne)',live:false,err:e.message};chip('obs','FMI havainnot: tallenne','old');}));
-  jobs.push(fmi('fmi::observations::weather::daily::multipointcoverage',{fmisid:137188,starttime:iso(day0-60*86400000),endtime:iso(day0),parameters:'tday'})
+  jobs.push(fmiVrk(day0)
     .then(d=>{X.daily={times:d.times,t:d.f.tday,live:true};chip('day','FMI vrk ✓','ok');})
     .catch(e=>{const m=muistista('daily');if(m){X.daily=m;chip('day','FMI vrk: haettu '+tallAika(m.hae),'old');return;}const st=Date.parse(snap.daily.start+'T00:00:00Z');X.daily={times:snap.daily.tday.map((_,i)=>st+i*86400000),t:snap.daily.tday,live:false};chip('day','FMI vrk: tallenne','old');}));
   jobs.push(fetchT('https://api.open-meteo.com/v1/forecast?latitude='+lk.lat0+'&longitude='+lk.lon0+'&hourly=temperature_2m,pressure_msl,cloud_cover,precipitation,snowfall,wind_speed_10m,snow_depth&past_days=2&forecast_days=3&timezone=GMT&wind_speed_unit=ms',15000)
@@ -444,12 +448,15 @@ function qTxt(k){const f=HYD.fl[k];if(!f){const d=LK[CUR].qDef[k];return '– m�
 function qf(k){const f=HYD.fl[k];return f?fmt(f.q,1):'–';}
 function qMax(k){const f=HYD.fl[k];return f&&f.max14!=null?fmt(f.max14,0)+' m³/s':'–';}
 function fr(k){const f=FEAT.find(x=>x.k===k);return f?Math.round(f.out):'–';}
+/* v3.3.1: pakkassumma miinus suojapäivien lämpösumma (ei alle nollan). Aiemmin kaksi yli 0,5 °C:n päivää nollasi koko arvion:
+   31.12.2026 tulos olisi ollut 2–4 cm, vaikka jäätä ei ollut ehtinyt sulaa. Vertailu Hannun mittaukseen Varpulassa 13.12.2026
+   (10–14 cm): uusi 9–14 cm, vanha 7–11 cm. Arvio on paksuus, ei kantavuus: suoja heikentää jäätä myös ohentamatta sitä. */
 function iceEstimate(){
-  const d=ST.daily;if(!d)return null;const t=d.t;let start=0;
-  for(let i=t.length-1;i>0;i--){if(t[i]!=null&&t[i]>0.5&&t[i-1]!=null&&t[i-1]>0.5){start=i+1;break;}}
-  let fdd=0,days=0;for(let i=start;i<t.length;i++){if(t[i]!=null&&t[i]<0)fdd+=-t[i];days++;}
-  const st=d.times[start]||d.times[0];
-  return{fdd,from:st,lo:1.7*Math.sqrt(fdd),hi:2.7*Math.sqrt(fdd)};
+  const d=ST.daily;if(!d)return null;const t=d.t;let net=0,alku=null,asti=null,suoja=0;
+  for(let i=0;i<t.length;i++){if(t[i]==null)continue;asti=d.times[i];
+    if(t[i]<0){if(net===0)alku=d.times[i];net-=t[i];}else{net=Math.max(0,net-t[i]);if(net===0)alku=null;}}
+  for(let i=Math.max(0,t.length-7);i<t.length;i++)if(t[i]!=null&&t[i]>0.5)suoja++;
+  return{fdd:net,from:alku,asti,vanha:asti==null||ST.day0-asti>3*86400000,suoja,lo:1.7*Math.sqrt(net),hi:2.7*Math.sqrt(net)};
 }
 
 /* ---------- malli ---------- */
@@ -678,7 +685,7 @@ function renderIce(){const ie=iceEstimate();const iw=[];
   if(HYD.dMax14<-0.1)iw.push(`<div class="warn"><b>Pinnan lasku ${fmt(-HYD.dMax14*100,0)} cm:</b> rantahalkeamat, ontto jää matalikoilla.</div>`);
   const R=ST.res.slice(0,48).filter(r=>r.h.warn.length);if(R.length)iw.push(`<div class="warn"><b>Suoja ja sade</b> ${dayName(R[0].h.t)} klo ${hh(R[0].h.t)} alkaen: vettä jään päällä, sohjo. Teräsjää ei ohene vuorokaudessa paljon, mutta lumi kastuu ja kulku vaikeutuu.</div>`);
   document.getElementById('iceWarn').innerHTML=iw.join('');
-  document.getElementById('iceEst').innerHTML=ie?`<p>Pakkasvuorokausisumma ${fmt(ie.fdd,0)} °C·vrk ${dayName(ie.from)} alkaen (edellisen suojajakson jälkeen, Seinäjoen lentoasema). Stefanin kaavalla (kerroin 1,7–2,7) teräsjää noin <b>${fmt(ie.lo,0)}–${fmt(ie.hi,0)} cm</b> seisovan veden kohdalla.</p><div class="src">${evB('laskettu')} Suuntaa-antava. Ei päde virtapaikoilla, lumen alla kasvu hitaampaa. Mittaa aina itse.</div>`:'<div class="mute">Ei dataa.</div>';
+  document.getElementById('iceEst').innerHTML=ie?`<p>Jäätä arviolta <b>${fmt(ie.lo,0)}–${fmt(ie.hi,0)} cm</b> seisovan veden kohdalla. ${ie.from?'Pakkassumma '+fmt(ie.fdd,0)+' °C·vrk '+dayName(ie.from)+' alkaen, suojapäivät vähennetty (Seinäjoen lentoasema). Stefanin kaava, kerroin 1,7–2,7.':'Pakkassumma on nolla: pysyvää jäätä ei ole laskettavissa.'}</p>${ie.vanha?`<div class="warn"><b>Lämpötiedot ovat vanhoja</b> (${ie.asti?pvTxt(ie.asti)+' asti':'ei tietoja'}): arvio ei kerro nykytilannetta. Hae tiedot uudelleen ⟳.</div>`:''}${ie.suoja>=2?`<div class="warn">Viimeisen viikon aikana ${ie.suoja} suojapäivää: jää on voinut heikentyä, vaikka paksuus ei ole muuttunut.</div>`:''}<div class="src">${evB('laskettu')} Suuntaa-antava. Ei päde virtapaikoilla, lumen alla kasvu hitaampaa. Mittaa aina itse.</div>`:'<div class="mute">Ei dataa.</div>';
   document.getElementById('iIce').value=LS().ice??'';{const im=iceMeas(),p=im&&im.t?hkParts(new Date(im.t)):null;document.getElementById('iIceD').value=p?p.year+'-'+p.month+'-'+p.day:'';
     document.getElementById('iceAge').innerHTML=im?(im.tuore?'Voimassa: '+iceTag(im)+'.':'<b>Vanhentunut: '+iceTag(im)+'.</b> Mittaus on voimassa '+ICE_VRK+' vrk.'):'Päivä tulee itsestään, kun kirjaat paksuuden.';}document.getElementById('iSnow').value=LS().snowIce??'';}
 function renderSettings(){const lk=LK[CUR];document.getElementById('iArea').innerHTML=lk.areas.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('');
